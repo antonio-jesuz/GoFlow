@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: GoFlow API
+  version: 1.0.0
+  description: Asynchronous job processing API.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/jobs:
+    post:
+      summary: Create a job
+      operationId: createJob
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Replays with the same key return the original job (24h).
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateJobRequest" }
+      responses:
+        "202":
+          description: Job accepted
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "200":
+          description: Idempotent replay; the original job
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    get:
+      summary: List jobs (newest first)
+      operationId: listJobs
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/Status" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: A page of jobs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Job" }
+                  limit: { type: integer }
+                  offset: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{id}:
+    get:
+      summary: Get a job
+      operationId: getJob
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /healthz:
+    get:
+      summary: Liveness probe
+      responses:
+        "200": { description: Process is up }
+  /readyz:
+    get:
+      summary: Readiness probe (PostgreSQL, Redis, RabbitMQ)
+      responses:
+        "200": { description: Ready }
+        "503": { description: A dependency is unavailable }
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      responses:
+        "200": { description: Metrics in Prometheus text format }
+components:
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Status:
+      type: string
+      enum: [pending, running, succeeded, failed]
+    CreateJobRequest:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          example: echo
+          description: Registered job type (echo, sleep, fail, or custom).
+        payload:
+          type: object
+          additionalProperties: true
+          example: { hello: goflow }
+        max_attempts:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 3
+    Job:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string }
+        payload: { type: object, additionalProperties: true }
+        status: { $ref: "#/components/schemas/Status" }
+        attempts: { type: integer }
+        max_attempts: { type: integer }
+        result: { type: object, additionalProperties: true }
+        error: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        error: { type: string }

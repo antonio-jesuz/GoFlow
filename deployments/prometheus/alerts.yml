@@ -1,0 +1,27 @@
+groups:
+  - name: goflow
+    rules:
+      - alert: GoFlowHighJobFailureRate
+        expr: |
+          sum(rate(goflow_jobs_processed_total{outcome="failed"}[5m]))
+            / clamp_min(sum(rate(goflow_jobs_processed_total[5m])), 0.001) > 0.2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 20% of GoFlow job executions are failing permanently"
+
+      - alert: GoFlowAPIHigh5xxRate
+        expr: |
+          sum(rate(goflow_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(goflow_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 5% of GoFlow API responses are 5xx"
+
+      - alert: GoFlowTargetDown
+        expr: up{job=~"goflow-.*"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "A GoFlow instance is not being scraped"

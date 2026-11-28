@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # DNS service discovery returns one target per replica (works with `--scale`).
+  - job_name: goflow-api
+    dns_sd_configs:
+      - names: [api]
+        type: A
+        port: 8080
+
+  - job_name: goflow-worker
+    dns_sd_configs:
+      - names: [worker]
+        type: A
+        port: 9091
