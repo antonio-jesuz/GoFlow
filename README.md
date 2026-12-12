@@ -68,7 +68,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for sequence diagrams, the Rabb
 | **RabbitMQ 3.13** | Work queue, retry queue, dead-letter queue |
 | **Docker / Compose** | Packaging and local environment |
 | **Prometheus + Grafana** | Metrics, dashboards, alerts |
-| **GitHub Actions** | Lint, test (race detector), Docker build, image release |
+| **GitHub Actions** | Lint, test (race detector), security scans, image SBOMs and releases |
 | **Testify** | Assertions and mocks |
 
 ## Quick start
@@ -223,12 +223,14 @@ make cover    # with coverage summary
 make lint     # golangci-lint
 ```
 
-Tests use **Testify** (`assert`, `require`, `mock`). Service logic is tested against mocked repository/queue/cache; HTTP handlers through `httptest`. CI runs lint, vet, tests with the race detector, and builds both Docker images on every push and PR.
+Tests use **Testify** (`assert`, `require`, `mock`). Service logic is tested against mocked repository/queue/cache; HTTP handlers through `httptest`. CI runs lint, vet, tests with the race detector, scans Go dependencies and both Docker images, and builds both images on every push and PR.
 
 ## CI/CD
 
-- **`ci.yml`** - lint (golangci-lint), `go vet`, tests with `-race` and coverage artifact, Docker build of `api` and `worker`.
-- **`release.yml`** - on a `vX.Y.Z` tag, builds and pushes `ghcr.io/<owner>/goflow-api` and `goflow-worker` images.
+- **`ci.yml`** - lint (golangci-lint), `go vet`, tests with `-race` and coverage artifact, Trivy dependency/configuration and image scans, Docker builds of `api` and `worker`, and CycloneDX SBOM artifacts for both images.
+- **`gitleaks.yml`** - checks the full Git history for accidentally committed secrets on pushes, pull requests, and weekly.
+- **`codeql.yml`** - analyzes Go code with CodeQL security-extended queries on pushes, pull requests, and weekly.
+- **`release.yml`** - on a `vX.Y.Z` tag, builds and pushes `ghcr.io/<owner>/goflow-api` and `goflow-worker`, scans the published images with Trivy, and uploads CycloneDX SBOM artifacts.
 - **Dependabot** keeps Go modules, Actions and base images current.
 
 ## Design decisions and known limitations
